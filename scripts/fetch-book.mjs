@@ -56,6 +56,7 @@ for (const translation of translations) {
   const response = await fetch(url, { headers: etag ? { 'if-none-match': etag } : {} });
 
   if (response.status === 304) {
+    if (existsSync(legacyDir)) rmSync(legacyDir, { recursive: true, force: true });
     console.log(`fetch-book: ${slug} already current`);
     continue;
   }

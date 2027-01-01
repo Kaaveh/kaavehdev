@@ -43,7 +43,9 @@ export function decodeEntities(str) {
         entity[1] === 'x' || entity[1] === 'X'
           ? parseInt(entity.slice(2), 16)
           : parseInt(entity.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
     }
     return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
   });
@@ -51,6 +53,15 @@ export function decodeEntities(str) {
 
 function escapeAttr(str) {
   return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
+function decodeAnchor(raw) {
+  if (!raw || !raw.includes('%')) return raw;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 export function slugFromPath(bookPath) {
@@ -93,7 +104,8 @@ function parseAttrs(attrString) {
   while ((m = re.exec(attrString))) {
     const name = m[1];
     const hasValue = m[2] !== undefined || m[3] !== undefined || m[4] !== undefined;
-    const value = hasValue ? (m[2] ?? m[3] ?? m[4] ?? '') : undefined;
+    // Decode once here so attribute manipulation never double-escapes; serializeStartTag escapes once.
+    const value = hasValue ? decodeEntities(m[2] ?? m[3] ?? m[4] ?? '') : undefined;
     attrs.push({ name, lower: name.toLowerCase(), value });
   }
   return attrs;
@@ -111,7 +123,7 @@ function hasClass(attrs, className) {
 
 function serializeStartTag(tagName, attrs, selfClosing) {
   const parts = attrs.map((a) =>
-    a.value === undefined ? a.name : `${a.name}="${a.value}"`
+    a.value === undefined ? a.name : `${a.name}="${escapeAttr(a.value)}"`
   );
   const body = parts.length ? `${tagName} ${parts.join(' ')}` : tagName;
   return selfClosing ? `<${body} />` : `<${body}>`;
@@ -175,6 +187,19 @@ function tokenize(html) {
         const selfClosing = m[3] === '/' || VOID_TAGS.has(tag);
         const attrs = parseAttrs(m[2]);
         tokens.push({ type: 'open', tag, tagName: m[1], attrs, selfClosing, raw });
+        if (!selfClosing && (tag === 'script' || tag === 'style')) {
+          // HTML5 raw-text elements: scan straight to matching close tag so `<` in JS/CSS isn't tokenized.
+          const rest = html.slice(j + 1);
+          const closeRe = new RegExp(`<\\/${tag}(?=[\\s/>])`, 'i');
+          const cm = closeRe.exec(rest);
+          if (cm) {
+            if (cm.index > 0) tokens.push({ type: 'text', raw: rest.slice(0, cm.index) });
+            i = j + 1 + cm.index;
+            continue;
+          }
+          if (rest) tokens.push({ type: 'text', raw: rest });
+          break;
+        }
       }
     }
     i = j + 1;
@@ -349,10 +374,9 @@ function buildManifestEntries(rawItems, legacyPathToId, idToLegacyPath, seenChap
 }
 
 function resolveRelativeBookPath(origDir, rawUrl) {
-  const decoded = decodeEntities(rawUrl);
-  const hashIdx = decoded.indexOf('#');
-  const hash = hashIdx === -1 ? '' : decoded.slice(hashIdx);
-  const beforeHash = hashIdx === -1 ? decoded : decoded.slice(0, hashIdx);
+  const hashIdx = rawUrl.indexOf('#');
+  const hash = hashIdx === -1 ? '' : rawUrl.slice(hashIdx);
+  const beforeHash = hashIdx === -1 ? rawUrl : rawUrl.slice(0, hashIdx);
   const qIdx = beforeHash.indexOf('?');
   const query = qIdx === -1 ? '' : beforeHash.slice(qIdx);
   const filePart = qIdx === -1 ? beforeHash : beforeHash.slice(0, qIdx);
@@ -397,7 +421,7 @@ function rewriteSrcset(value, origDir) {
       const res = resolveRelativeBookPath(origDir, urlPart);
       if (!res) return trimmed;
       // ketab-reader resolves relative URLs against chapters/<id>.html.
-      return `${escapeAttr(`../${res.resolved}${res.query}${res.hash}`)}${descriptor}`;
+      return `../${res.resolved}${res.query}${res.hash}${descriptor}`;
     })
     .join(', ');
 }
@@ -405,7 +429,7 @@ function rewriteSrcset(value, origDir) {
 function setOrUpdateAttr(attrs, name, value) {
   const lower = name.toLowerCase();
   const idx = attrs.findIndex((a) => a.lower === lower);
-  const next = { name, lower, value: escapeAttr(value) };
+  const next = { name, lower, value };
   if (idx === -1) attrs.push(next);
   else attrs[idx] = next;
 }
@@ -507,7 +531,7 @@ export function extractAndRewriteChapter(fullHtml, origRelPath, legacyPathToId) 
           if (res) {
             const targetId = legacyPathToId.get(res.resolved);
             if (targetId) {
-              const anchor = res.hash ? res.hash.slice(1) : '';
+              const anchor = res.hash ? decodeAnchor(res.hash.slice(1)) : '';
               setOrUpdateAttr(attrs, 'href', `../?ch=${targetId}${res.hash}`);
               setOrUpdateAttr(attrs, 'data-kr-chapter', targetId);
               if (anchor) setOrUpdateAttr(attrs, 'data-kr-anchor', anchor);
@@ -578,14 +602,7 @@ function normalizeSearchIndex(unpackedDir, legacyPathToId) {
     if (!rawHref) continue;
     const hashIdx = rawHref.indexOf('#');
     const filePart = hashIdx === -1 ? rawHref : rawHref.slice(0, hashIdx);
-    let anchor = hashIdx === -1 ? '' : rawHref.slice(hashIdx + 1);
-    if (anchor.includes('%')) {
-      try {
-        anchor = decodeURIComponent(anchor);
-      } catch {
-        // Keep raw anchor if malformed percent-encoding.
-      }
-    }
+    const anchor = hashIdx === -1 ? '' : decodeAnchor(rawHref.slice(hashIdx + 1));
     const relPath = normalizeRelPath(filePart);
     const chapterId = legacyPathToId.get(relPath);
     if (!chapterId) continue;
@@ -632,6 +649,12 @@ export function convertQuarto({ unpackedDir, outDir, redirectsFile, translation 
     throw new Error(`convert-quarto: ${slug} is missing an "index" chapter`);
   }
 
+  for (const ch of rawChapters) {
+    if (!existsSync(path.join(unpackedDir, ch.relPath))) {
+      throw new Error(`convert-quarto: ${slug} sidebar references missing file "${ch.relPath}"`);
+    }
+  }
+
   rmSync(outDir, { recursive: true, force: true });
   const chaptersDir = path.join(outDir, 'chapters');
   mkdirSync(chaptersDir, { recursive: true });
@@ -639,9 +662,6 @@ export function convertQuarto({ unpackedDir, outDir, redirectsFile, translation 
   const chapters = [];
   for (const ch of rawChapters) {
     const srcFile = path.join(unpackedDir, ch.relPath);
-    if (!existsSync(srcFile)) {
-      throw new Error(`convert-quarto: ${slug} sidebar references missing file "${ch.relPath}"`);
-    }
     const fullHtml = readFileSync(srcFile, 'utf8');
     const { html, weight } = extractAndRewriteChapter(fullHtml, ch.relPath, legacyPathToId);
     writeFileSync(path.join(chaptersDir, `${ch.id}.html`), `${html}\n`);

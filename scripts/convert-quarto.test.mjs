@@ -305,4 +305,40 @@ describe('convert-quarto', () => {
     assert.ok(html.includes('href="https://example.org/a?b=1"'));
     assert.throws(() => extractAndRewriteChapter('<div>no main</div>', 'fa/bad.html', new Map()));
   });
+
+  it('handles script raw text, srcset entities, single-quoted attrs, encoded anchors, and bad entities', () => {
+    const map = new Map([['fa/02.html', 'fa-02']]);
+    const input = `<main id="quarto-document-content">
+      <script>if (1 < 2) { const s = "<script>nested"; alert(s); }</script>
+      <p title='say "hi"'>&#99999999; &#x110000; <a href="../fa/02.html#%D9%88%D8%B6%D8%B9">وضع</a></p>
+      <img src="images/a.png?x=1&amp;y=2" srcset="images/a.png?x=1&amp;y=2 1x, https://cdn.example.com/b.png?a=1&amp;b=2 2x">
+      <style>p > span { color: red; }</style>
+    </main>`;
+    const { html } = extractAndRewriteChapter(input, 'fa/01.html', map);
+
+    // <script> with `<` and quoted `<script>` is completely stripped.
+    assert.equal(html.includes('<script'), false);
+    assert.equal(html.includes('alert(s)'), false);
+    assert.ok(html.includes('<style>p > span { color: red; }</style>'));
+
+    // Single-quoted attribute containing `"` serializes cleanly.
+    assert.ok(html.includes('title="say &quot;hi&quot;"'));
+
+    // Percent-encoded Persian anchor decoded in data-kr-anchor.
+    assert.ok(html.includes('data-kr-chapter="fa-02"'));
+    assert.ok(html.includes('data-kr-anchor="وضع"'));
+
+    // srcset entities are not double-escaped.
+    assert.ok(
+      html.includes(
+        'srcset="../fa/images/a.png?x=1&amp;y=2 1x, https://cdn.example.com/b.png?a=1&amp;b=2 2x"'
+      )
+    );
+    assert.ok(html.includes('src="../fa/images/a.png?x=1&amp;y=2"'));
+    assert.equal(html.includes('&amp;amp;'), false);
+
+    // Out-of-range numeric entities do not crash decodeEntities.
+    assert.ok(html.includes('&#99999999;'));
+    assert.ok(html.includes('&#x110000;'));
+  });
 });
