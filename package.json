@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/fetch-book.mjs && astro check && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test:scripts": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",
