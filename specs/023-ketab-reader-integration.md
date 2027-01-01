@@ -69,12 +69,21 @@ Mount `ketab-reader` full-screen at `/translations/<slug>/` for every published 
 
 ## Acceptance criteria
 
-- [ ] `npm run build` and `npm run test:scripts` succeed with zero errors or new TypeScript warnings.
-- [ ] All 5 books load cleanly at `/translations/<slug>/` using `ketab-reader` with zero console errors and zero Quarto `site_libs/` in `dist/`.
-- [ ] First visit inherits `kaavehdev.ir`'s theme (`dark` → `gray`, `light` → `white`) with no white flash; subsequent visits remember the user's chosen reader theme.
-- [ ] Back button returns to `/translations/`; PDF, mobile PDF, and EPUB download links on `/translations/` still work.
-- [ ] URL query `?ch=&p=` updates via `history.replaceState` on navigation and restores exact chapter/page on reload/share.
-- [ ] Legacy URLs (including `/translations/no-nonsense-zen/fa/1-14` and `/translations/record-of-linji/fa/01-discourses/01.html`) redirect cleanly under `npx wrangler dev`.
-- [ ] Main resume bundle (`/`) gains zero extra CSS/JS/font weight from `ketab-reader`.
+- [x] `npm run build` and `npm run test:scripts` succeed with zero errors or new TypeScript warnings.
+- [ ] All 5 books load cleanly at `/translations/<slug>/` using `ketab-reader` with zero console errors and zero Quarto `site_libs/` in `dist/` (HTTP 200, `book.json` 200, zero `site_libs/` verified; live browser console not yet run).
+- [ ] First visit inherits `kaavehdev.ir`'s theme (`dark` → `gray`, `light` → `white`) with no white flash; subsequent visits remember the user's chosen reader theme (wired pre-paint + `defaultTheme`; live browser not yet run).
+- [x] Back button returns to `/translations/`; PDF, mobile PDF, and EPUB download links on `/translations/` still work (`backUrl: '/translations/'` wired; `src/pages/translations.astro` unchanged).
+- [ ] URL query `?ch=&p=` updates via `history.replaceState` on navigation and restores exact chapter/page on reload/share (wired via `initialLocation` + `onLocationChange`; live browser not yet run).
+- [x] Legacy URLs (including `/translations/no-nonsense-zen/fa/1-14` and `/translations/record-of-linji/fa/01-discourses/01.html`) redirect cleanly under `npx wrangler dev`.
+- [x] Main resume bundle (`/`) gains zero extra CSS/JS/font weight from `ketab-reader`.
 - [ ] Mobile (`390×844`) and desktop (`1280×800`) layouts, footnotes, search, bookmarks, and highlights/notes verified live.
 - [ ] Lighthouse mobile score remains ≥ 90 on `/` and `/translations/`.
+
+## Implementation notes
+
+- **Package version**: Installed `github:Kaaveh/ketab-reader#v0.1.1` (instead of `v0.1.0`), which includes `"prepare": "npm run build"` for git installs and `a[data-kr-chapter]` click handling. Verified `node_modules/ketab-reader/dist/ketab-reader.js` and `dist/ketab-reader.css` exist after `npm install`.
+- **Persian reading font**: The 5 books bundle static `Vazirmatn-Regular.ttf`/`Vazirmatn-Bold.ttf` (120 KB each, 240 KB per book). Added `@fontsource-variable/vazirmatn` (`^6.0.2`) and emitted its woff2 variable font subsets exclusively on `src/pages/translations/[slug]/index.astro` under `font-family: 'Vazirmatn'` via inline `set:html` so it matches `ketab-reader`'s inline `--kr-font-family: 'Vazirmatn', system-ui, sans-serif` without adding any CSS/JS/font weight to `/`.
+- **Anti-flash theme script**: Checks `kaavehdev-reader:settings` first (so returning users on `cream`/`black`/`gray`/`white` never flash), then falls back to `localStorage.getItem('theme')` (`light` → `white`, `dark` → `gray`) and `prefers-color-scheme: light`.
+- **Legacy redirect stubs**: Added `writeLegacyRedirects()` in `scripts/convert-quarto.mjs`, invoked by `scripts/fetch-book.mjs` on both fresh download and `304` cache hits (clearing stale `site_libs/` first). Emits 466 tiny HTML stubs into `public/translations/<slug>/` (465 `fa/*.html` + `fa/06-reference-matter/index.html` in `record-of-linji`; total `dist/translations/` 1.9 MB including the 5 reader HTML shells).
+- **Verified checks**: `npm run test:scripts` (6/6 pass), `npm run build` (0 errors, 0 warnings, 8 pages built, 5/5 books current), zero `site_libs/` in `dist/` or `public/`, zero `ketab-reader`/`vazirmatn` hits in `dist/index.html` and its referenced `/_astro/` assets, and `npx wrangler dev` verified HTTP 200 on all 5 reader pages and `book.json` manifests plus redirects on both `.html` (`307` → extensionless) and extensionless (`200` with `<meta http-equiv="refresh">` + `location.replace` preserving hash) legacy URLs.
+- **Not run in this headless session**: Interactive browser QA across desktop/mobile viewports, themes, footnotes (`#n2-2`), search/bookmarks/highlights/notes, and Lighthouse mobile score checks on `/` and `/translations/`.

@@ -54,6 +54,13 @@ publishes it here, with no commit in this repo. The reasoning is in
 [`specs/021-switch-on-automatic-publishing.md`](./specs/021-switch-on-automatic-publishing.md);
 this is the checklist.
 
+At build time, `scripts/fetch-book.mjs` converts each downloaded Quarto HTML
+tarball into a `ketab-reader` manifest and chapter fragments under
+`public/books/<slug>/`, then emits static redirect stubs for legacy `/fa/...`
+URLs into `public/translations/<slug>/` (specs 022–023). The reading UI at
+`/translations/<slug>/` runs `ketab-reader`, while the book repository contract
+below stays unchanged.
+
 **What a book repository owes the site**
 
 1. **Four unversioned release assets**, attached alongside the versioned ones, named
