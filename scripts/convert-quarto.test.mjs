@@ -9,6 +9,7 @@ import {
   extractAndRewriteChapter,
   hrefToChapterId,
   parseSidebar,
+  writeLegacyRedirects,
 } from './convert-quarto.mjs';
 
 const translation = {
@@ -340,5 +341,61 @@ describe('convert-quarto', () => {
     // Out-of-range numeric entities do not crash decodeEntities.
     assert.ok(html.includes('&#99999999;'));
     assert.ok(html.includes('&#x110000;'));
+  });
+
+  it('emits legacy HTML redirect stubs, clears stale site_libs, and rejects unsafe paths', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'legacy-redirects-test-'));
+    try {
+      const redirectsFile = path.join(root, 'book.json');
+      const outDir = path.join(root, 'public', 'translations', 'sample-book');
+      mkdirSync(path.join(outDir, 'site_libs'), { recursive: true });
+      writeFileSync(path.join(outDir, 'site_libs', 'old.js'), 'noop');
+
+      writeFileSync(
+        redirectsFile,
+        JSON.stringify([{ legacyPath: 'fa/01-discourses/01.html', chapterId: 'fa-01-discourses-01' }])
+      );
+
+      const count = writeLegacyRedirects({
+        redirectsFile,
+        outDir,
+        bookPath: '/translations/sample-book/',
+        siteUrl: 'https://kaavehdev.ir',
+      });
+      assert.equal(count, 1);
+      assert.equal(existsSync(path.join(outDir, 'site_libs')), false);
+
+      const stub = readFileSync(path.join(outDir, 'fa', '01-discourses', '01.html'), 'utf8');
+      assert.ok(
+        stub.includes(
+          '<link rel="canonical" href="https://kaavehdev.ir/translations/sample-book/?ch=fa-01-discourses-01">'
+        )
+      );
+      assert.ok(
+        stub.includes(
+          '<meta http-equiv="refresh" content="0; url=/translations/sample-book/?ch=fa-01-discourses-01">'
+        )
+      );
+      assert.ok(
+        stub.includes(
+          'location.replace("/translations/sample-book/?ch=fa-01-discourses-01"+location.hash);'
+        )
+      );
+
+      writeFileSync(
+        redirectsFile,
+        JSON.stringify([{ legacyPath: '../escape.html', chapterId: 'bad' }])
+      );
+      assert.throws(() =>
+        writeLegacyRedirects({
+          redirectsFile,
+          outDir,
+          bookPath: '/translations/sample-book/',
+          siteUrl: 'https://kaavehdev.ir',
+        })
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

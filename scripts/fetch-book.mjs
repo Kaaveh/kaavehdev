@@ -20,8 +20,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { site } from '../src/data/site.ts';
 import { releaseAsset, translations } from '../src/data/translations.ts';
-import { convertQuarto, slugFromPath } from './convert-quarto.mjs';
+import { convertQuarto, slugFromPath, writeLegacyRedirects } from './convert-quarto.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -56,8 +57,13 @@ for (const translation of translations) {
   const response = await fetch(url, { headers: etag ? { 'if-none-match': etag } : {} });
 
   if (response.status === 304) {
-    if (existsSync(legacyDir)) rmSync(legacyDir, { recursive: true, force: true });
-    console.log(`fetch-book: ${slug} already current`);
+    const stubCount = writeLegacyRedirects({
+      redirectsFile,
+      outDir: legacyDir,
+      bookPath,
+      siteUrl: site.siteUrl,
+    });
+    console.log(`fetch-book: ${slug} already current (${stubCount} redirect stubs)`);
     continue;
   }
 
@@ -92,10 +98,14 @@ for (const translation of translations) {
     throw new Error(`fetch-book: ${slug} conversion produced incomplete output`);
   }
 
-  // Remove any stale raw Quarto output so site_libs/ never ships to dist/.
-  if (existsSync(legacyDir)) {
-    rmSync(legacyDir, { recursive: true, force: true });
-  }
+  // Replace any stale raw Quarto output with lightweight redirect stubs so
+  // site_libs/ never ships to dist/ while legacy /fa/... links keep working.
+  const stubCount = writeLegacyRedirects({
+    redirectsFile,
+    outDir: legacyDir,
+    bookPath,
+    siteUrl: site.siteUrl,
+  });
 
   // No ETag from the CDN: leave no stamp rather than a stamp that can't match.
   const fresh = response.headers.get('etag');
@@ -105,6 +115,6 @@ for (const translation of translations) {
     writeFileSync(stamp, `${fresh}\n`);
   }
   console.log(
-    `fetch-book: ${slug} updated (${result.manifest.chapters.length} chapters, ${result.searchCount} search entries, ${result.legacyRoutes.length} legacy routes)`
+    `fetch-book: ${slug} updated (${result.manifest.chapters.length} chapters, ${result.searchCount} search entries, ${stubCount} redirect stubs)`
   );
 }

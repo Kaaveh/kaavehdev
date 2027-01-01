@@ -705,3 +705,44 @@ export function convertQuarto({ unpackedDir, outDir, redirectsFile, translation 
 
   return { manifest, searchCount: searchEntries.length, legacyRoutes };
 }
+
+/**
+ * Emit tiny static HTML redirect stubs from `.astro/book-redirects/<slug>.json`
+ * into `outDir` (e.g. `public/translations/<slug>/fa/1-14.html`), replacing any
+ * stale Quarto directory so `site_libs/` never ships to `dist/` (spec 023).
+ */
+export function writeLegacyRedirects({ redirectsFile, outDir, bookPath, siteUrl }) {
+  const routes = JSON.parse(readFileSync(redirectsFile, 'utf8'));
+  const normalizedBookPath = bookPath.endsWith('/') ? bookPath : `${bookPath}/`;
+  const baseDir = path.resolve(outDir);
+
+  rmSync(baseDir, { recursive: true, force: true });
+  mkdirSync(baseDir, { recursive: true });
+
+  for (const { legacyPath, chapterId } of routes) {
+    if (typeof legacyPath !== 'string' || !legacyPath || legacyPath === 'index.html') continue;
+    const dest = path.resolve(baseDir, legacyPath);
+    if (!dest.startsWith(`${baseDir}${path.sep}`)) {
+      throw new Error(`convert-quarto: refusing unsafe legacy redirect path "${legacyPath}"`);
+    }
+
+    const target = `${normalizedBookPath}?ch=${encodeURIComponent(chapterId)}`;
+    const canonical = new URL(target, siteUrl).href;
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redirecting…</title>
+<link rel="canonical" href="${escapeAttr(canonical)}">
+<meta http-equiv="refresh" content="0; url=${escapeAttr(target)}">
+<script>location.replace(${JSON.stringify(target)}+location.hash);</script>
+</head>
+<body><p>Redirecting to <a href="${escapeAttr(target)}">this chapter</a>.</p></body>
+</html>
+`;
+    mkdirSync(path.dirname(dest), { recursive: true });
+    writeFileSync(dest, html);
+  }
+
+  return routes.length;
+}
