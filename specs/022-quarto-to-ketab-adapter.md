@@ -99,11 +99,21 @@ Output written to `public/books/<slug>/`:
 
 ## Acceptance criteria
 
-- [ ] `npm run test:scripts` passes with zero errors.
-- [ ] Running `scripts/fetch-book.mjs` produces `public/books/<slug>/book.json`, `chapters/*.html`, `search.json`, and assets for all 5 published books.
-- [ ] Zero Quarto `site_libs/` directories exist anywhere in `public/books/` or `public/translations/`.
-- [ ] Every book's `book.json` has non-empty `chapters[]` and hierarchical `toc[]`, and chapter `weight` reflects real character lengths.
-- [ ] `linji-lu`'s custom `#n2-2` footnote links and targets are preserved intact in extracted chapters.
-- [ ] `.astro/book-redirects/<slug>.json` maps every legacy `fa/**/*.html` chapter path to a valid `chapterId` in `book.json`.
-- [ ] ETag 304 caching still skips re-downloading unchanged releases on subsequent builds.
-- [ ] Existing `src/pages/translations.astro` and `releaseAsset()` downloads continue working untouched.
+- [x] `npm run test:scripts` passes with zero errors.
+- [x] Running `scripts/fetch-book.mjs` produces `public/books/<slug>/book.json`, `chapters/*.html`, `search.json`, and assets for all 5 published books.
+- [x] Zero Quarto `site_libs/` directories exist anywhere in `public/books/` or `public/translations/`.
+- [x] Every book's `book.json` has non-empty `chapters[]` and hierarchical `toc[]`, and chapter `weight` reflects real character lengths.
+- [x] `linji-lu`'s custom `#n2-2` footnote links and targets are preserved intact in extracted chapters.
+- [x] `.astro/book-redirects/<slug>.json` maps every legacy `fa/**/*.html` chapter path to a valid `chapterId` in `book.json`.
+- [x] ETag 304 caching still skips re-downloading unchanged releases on subsequent builds.
+- [x] Existing `src/pages/translations.astro` and `releaseAsset()` downloads continue working untouched.
+
+## Implementation notes
+
+- **Static assets under `fa/`**: Three of the five real books store images alongside chapters rather than under top-level `assets/` (`ikkyu-crazy-cloud`: `fa/images/plate_*.png`, `lao-tzu-taoteching`: `fa/media/images/*.jpg` (236 files), `record-of-linji`: `fa/00-front-matter/images/ruth_fuller_sasaki_1955.png`). `copyStaticAssets()` copies all non-`.html`/`.pdf`/`.epub`/dotfile assets outside `site_libs/` and `search.json` preserving their relative paths so zero images break.
+- **`../` asset prefix for `ketab-reader` v0.1.1**: `resolveChapterUrls(html, chapterUrl)` resolves relative `src`/`href`/`srcset` against `chapters/<id>.html`, so rewritten relative asset paths are prefixed with `../` (e.g. `../fa/images/...`, `../assets/...`, `../fonts/...`).
+- **Search index schema**: `search.json` is emitted directly in `ketab-reader`'s `SearchEntry[]` shape (`{ chapterId, title, section?, text, anchor? }[]`).
+- **Title block header handling**: When a chapter already contains an `<h1>` in its body (e.g. `index.html`), the entire `header#title-block-header` is stripped to avoid duplicate titles. When it does not (most `fa/*.html` chapters), breadcrumbs and `.quarto-title-meta` are stripped while the chapter's `<h1>` is preserved (tracking nested `<header>` depth so in-prose `<header>` tags remain balanced).
+- **Section headers without `href`**: Four books have non-linked `.sidebar-item-section` headers; those TOC entries inherit `children[0].chapterId` so every TOC node carries a valid `chapterId`. `no-nonsense-zen`'s linked section headers (`fa/part-*.html`) retain their own `chapterId`.
+- **Stale Quarto cleanup**: After a successful conversion, `scripts/fetch-book.mjs` removes any leftover `public/translations/<slug>/` directory so old `site_libs/` folders cannot ship into `dist/`.
+- **Verification**: `npm run test:scripts` (4/4 pass), `fetch-book.mjs` converted all 5 books (`record-of-linji` 82 ch, `linji-lu` 76 ch, `lao-tzu-taoteching` 88 ch, `ikkyu-crazy-cloud` 154 ch, `no-nonsense-zen` 71 ch) with zero broken assets, zero `site_libs/`, `#n2-2` preserved, and 5/5 ETag `304` hits on re-run. `npm run build` passed with 0 errors and 0 warnings.
