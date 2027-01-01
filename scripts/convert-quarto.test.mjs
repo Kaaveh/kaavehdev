@@ -353,7 +353,13 @@ describe('convert-quarto', () => {
 
       writeFileSync(
         redirectsFile,
-        JSON.stringify([{ legacyPath: 'fa/01-discourses/01.html', chapterId: 'fa-01-discourses-01' }])
+        JSON.stringify([
+          { legacyPath: 'fa/01-discourses/01.html', chapterId: 'fa-01-discourses-01' },
+          { legacyPath: './index.html', chapterId: 'index' },
+          { legacyPath: 'fa/../index.html', chapterId: 'index' },
+          { legacyPath: 'fa/bad-id.html', chapterId: '' },
+          { legacyPath: 'fa/missing-id.html' },
+        ])
       );
 
       const count = writeLegacyRedirects({
@@ -364,6 +370,9 @@ describe('convert-quarto', () => {
       });
       assert.equal(count, 1);
       assert.equal(existsSync(path.join(outDir, 'site_libs')), false);
+      assert.equal(existsSync(path.join(outDir, 'index.html')), false);
+      assert.equal(existsSync(path.join(outDir, 'fa', 'bad-id.html')), false);
+      assert.equal(existsSync(path.join(outDir, 'fa', 'missing-id.html')), false);
 
       const stub = readFileSync(path.join(outDir, 'fa', '01-discourses', '01.html'), 'utf8');
       assert.ok(
@@ -380,6 +389,15 @@ describe('convert-quarto', () => {
         stub.includes(
           'location.replace("/translations/sample-book/?ch=fa-01-discourses-01"+location.hash);'
         )
+      );
+
+      assert.throws(() =>
+        writeLegacyRedirects({
+          redirectsFile,
+          outDir,
+          bookPath: '//evil.example/book/',
+          siteUrl: 'https://kaavehdev.ir',
+        })
       );
 
       writeFileSync(

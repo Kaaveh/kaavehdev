@@ -102,25 +102,31 @@ html, body {
       // or kaavehdev.ir's site theme (dark -> gray, light -> white) to avoid flash.
       (function () {
         var bg = { white: '#ececec', cream: '#f2e5cb', gray: '#505050', black: '#000000' };
+        var defaultTheme = 'gray';
         var theme = 'gray';
         try {
+          var siteTheme = localStorage.getItem('theme');
+          if (siteTheme === 'light') {
+            defaultTheme = 'white';
+          } else if (siteTheme === 'dark') {
+            defaultTheme = 'gray';
+          } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+            defaultTheme = 'white';
+          }
+          theme = defaultTheme;
           var saved = localStorage.getItem('kaavehdev-reader:settings');
           var parsed = saved ? JSON.parse(saved) : null;
-          if (parsed && typeof parsed.theme === 'string' && bg[parsed.theme]) {
+          if (
+            parsed &&
+            typeof parsed.theme === 'string' &&
+            Object.prototype.hasOwnProperty.call(bg, parsed.theme)
+          ) {
             theme = parsed.theme;
-          } else {
-            var siteTheme = localStorage.getItem('theme');
-            if (siteTheme === 'light') {
-              theme = 'white';
-            } else if (siteTheme === 'dark') {
-              theme = 'gray';
-            } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-              theme = 'white';
-            }
           }
         } catch (e) {
-          /* private mode or invalid JSON: fall through to gray */
+          /* private mode or invalid JSON: fall through to defaultTheme */
         }
+        document.documentElement.dataset.defaultTheme = defaultTheme;
         document.documentElement.style.backgroundColor = bg[theme];
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.content = bg[theme];
@@ -141,19 +147,8 @@ html, body {
       const slug = root?.dataset.slug;
 
       if (root && slug) {
-        let defaultTheme: ThemeId = 'gray';
-        try {
-          const siteTheme = localStorage.getItem('theme');
-          if (siteTheme === 'light') {
-            defaultTheme = 'white';
-          } else if (siteTheme === 'dark') {
-            defaultTheme = 'gray';
-          } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-            defaultTheme = 'white';
-          }
-        } catch {
-          /* private mode: keep default gray */
-        }
+        const defaultTheme: ThemeId =
+          document.documentElement.dataset.defaultTheme === 'white' ? 'white' : 'gray';
 
         const params = new URLSearchParams(window.location.search);
         const ch = params.get('ch');
