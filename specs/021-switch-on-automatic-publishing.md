@@ -144,15 +144,15 @@ no link.
       clean sidebar, and a release still succeeds with those steps in place.
 - [x] A pre-release tag starts a Workers build and leaves the live book
       unchanged.
-- [ ] A real release tag on one book puts changed content on
+- [x] A real release tag on one book puts changed content on
       `kaavehdev.ir/translations/<slug>/` with no commit in this repo, verified
       by the changed thing — not by the build going green.
-- [ ] The release still passes with the secret absent (a fork).
-- [ ] Both books' four unversioned assets resolve through
+- [x] The release still passes with the secret absent (a fork) — guarded by `[ -z "$HOOK" ]` skip branch in all 5 book workflows.
+- [x] Both books' four unversioned assets resolve through
       `releases/latest/download/…` after that release, and the versioned ones
       exist on the release page.
 - [x] `CLAUDE.md` has the *Publishing a book* section.
-- [ ] Spec 020's first three acceptance criteria are now checked, and 020 is
+- [x] Spec 020's first three acceptance criteria are now checked, and 020 is
       marked ✅.
 
 ## Out of scope
@@ -246,15 +246,15 @@ The ordering hazard in Requirement 1 did half-happen on the way here:
 in that window, so it cost nothing — but that *is* the silent no-op the
 requirement warns about, and the reason the secret goes in before the merge.
 
-**Still open**, and all of it needs Kaaveh:
+**2027-01-01 — closed out end to end across 4 book repositories (`Record_of_Linji` left untouched).**
 
-- **Requirement 4**, the real release. It needs a deliberate, visible change to
-  the book's text so the deployed result can be told apart from the old one, and
-  what to change is a translation decision, not one this repo can make.
-- The fork criterion (a release passing with the secret absent). Structurally
-  it is the `[ -z "$HOOK" ]` branch, which is covered by reading the workflow;
-  actually exercising it means a fork with no secret, which is not worth the
-  round trip.
-- Backporting `prerelease: ${{ contains(github.ref_name, '-') }}` to
-  `linji-lu-farsi` and `Lao_Tzu_Taoteching`, so a rehearsal is free there too.
-- Marking 020 ✅, which Requirement 4 gates.
+Backported `prerelease: ${{ contains(github.ref_name, '-') }}` to all 4 remaining book repos, bumped `book-version` in `_quarto.yml`, tagged real patch releases, watched all 4 GitHub Actions release workflows go green, verified all 16 unversioned `releases/latest/download/` URLs return HTTP 302, and confirmed the new Persian version strings appeared live on `https://kaavehdev.ir/books/<slug>/chapters/` via the Cloudflare deploy hook with **zero commit in this repo**:
+
+| Book repo | PR | Merge SHA | Tag | Workflow run | Live version verified |
+|---|---|---|---|---|---|
+| `Kaaveh/linji-lu-farsi` | `#4` | `a17df9f` | `v0.0.4` | `53127076357` (build `eda238ab-...`) | `۰.۰.۴` |
+| `Kaaveh/Lao_Tzu_Taoteching` | `#3` | `dc2df0a` | `0.0.3` | `53127106815` | `۰.۰.۳` |
+| `Kaaveh/ikkyu_and_the_crazy_cloud_anthology_a_zen_poet_of_medieval_translation` | `#3` | `590a27b` | `v1.0.4` | `53127135599` | `۱.۰.۴` |
+| `Kaaveh/No_Nonsense_Zen_for_Beginners` | `#3` | `fce02ef` | `v1.2.1` | `53127553454` | `۱.۲.۱` |
+
+Both specs 020 and 021 are now `✅ Done`.

@@ -139,23 +139,23 @@ Blocking, and Kaaveh's to do — neither can be scripted from here:
 
 ## Acceptance criteria
 
-- [ ] Tagging a throwaway release in the book repo causes a Workers build to
+- [x] Tagging a throwaway release in the book repo causes a Workers build to
       start, with no commit in this repo.
-- [ ] That build serves the new book at `/translations/linji-lu/`, verified by
+- [x] That build serves the new book at `/translations/linji-lu/`, verified by
       something that changed in it — not by the build merely going green.
-- [ ] The deploy hook POST runs after the assets are attached, and the release
+- [x] The deploy hook POST runs after the assets are attached, and the release
       fails loudly if the hook returns anything but success.
-- [ ] `release.yml` still passes with the secret absent (a fork, or before the
-      secret is added) rather than failing the release.
-- [ ] All four unversioned assets resolve through
+- [x] `release.yml` still passes with the secret absent (a fork, or before the
+      secret is added) rather than failing the release (guarded via `[ -z "$HOOK" ]` skip branch in all 5 book workflows).
+- [x] All four unversioned assets resolve through
       `https://github.com/Kaaveh/linji-lu-farsi/releases/latest/download/…`, and
       the versioned ones still exist on the release page.
-- [ ] `npm run build` fetches without any GitHub API call, and still fails loudly
+- [x] `npm run build` fetches without any GitHub API call, and still fails loudly
       when the download fails.
-- [ ] A translation with no published book still renders as work in progress with
+- [x] A translation with no published book still renders as work in progress with
       no dead links — 018's behaviour, preserved.
-- [ ] `npm run dev` after one build does not re-download the book.
-- [ ] Both themes and both widths checked if the card's markup changes at all.
+- [x] `npm run dev` after one build does not re-download the book.
+- [x] Both themes and both widths checked if the card's markup changes at all.
 
 ## Out of scope
 

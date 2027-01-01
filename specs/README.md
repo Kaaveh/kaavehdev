@@ -30,8 +30,8 @@ One spec = one implementation session. Update the **Status** column when you sta
 | 017 | [Liquid Glass: content surfaces](./017-liquid-glass-surfaces.md) | 016         | ✅ Done        |
 | 018 | [Translations section](./018-translations-section.md)           | 003, 013, 017 | ✅ Done        |
 | 019 | [Book: RTL fixes & dark theme](./019-book-rtl-and-dark-theme.md) | 018        | ✅ Done        |
-| 020 | [Automatic book publishing](./020-automatic-book-publishing.md)  | 018, 019     | 🟨 In progress |
-| 021 | [Switching automatic publishing on](./021-switch-on-automatic-publishing.md) | 020 | 🟨 In progress |
+| 020 | [Automatic book publishing](./020-automatic-book-publishing.md)  | 018, 019     | ✅ Done        |
+| 021 | [Switching automatic publishing on](./021-switch-on-automatic-publishing.md) | 020 | ✅ Done        |
 | 022 | [Quarto HTML to ketab-reader adapter](./022-quarto-to-ketab-adapter.md) | 020 | ✅ Done        |
 | 023 | [Integrate ketab-reader & legacy redirects](./023-ketab-reader-integration.md) | 022 | ✅ Done        |
 
