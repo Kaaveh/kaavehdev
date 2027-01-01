@@ -187,9 +187,10 @@ export interface Translation {
    */
   assetBase?: string;
   /**
-   * Reading URL of the rendered book, e.g. "/translations/linji-lu/". Also the
-   * path under `public/` that `scripts/fetch-book.mjs` unpacks the release
-   * bundle into. Omitted when there is nothing to read yet.
+   * Reading URL of the rendered book, e.g. "/translations/linji-lu/".
+   * scripts/fetch-book.mjs converts the release tarball into
+   * `public/books/<slug>/` for the ketab-reader route at this path.
+   * Omitted when there is nothing to read yet.
    */
   path?: string;
 }
