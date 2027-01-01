@@ -705,3 +705,59 @@ export function convertQuarto({ unpackedDir, outDir, redirectsFile, translation 
 
   return { manifest, searchCount: searchEntries.length, legacyRoutes };
 }
+
+/**
+ * Emit tiny static HTML redirect stubs from `.astro/book-redirects/<slug>.json`
+ * into `outDir` (e.g. `public/translations/<slug>/fa/1-14.html`), replacing any
+ * stale Quarto directory so `site_libs/` never ships to `dist/` (spec 023).
+ */
+export function writeLegacyRedirects({ redirectsFile, outDir, bookPath, siteUrl }) {
+  const routes = JSON.parse(readFileSync(redirectsFile, 'utf8'));
+  const normalizedBookPath = bookPath.endsWith('/') ? bookPath : `${bookPath}/`;
+  if (!normalizedBookPath.startsWith('/') || normalizedBookPath.startsWith('//')) {
+    throw new Error(`convert-quarto: refusing unsafe bookPath "${bookPath}"`);
+  }
+  const baseDir = path.resolve(outDir);
+  const rootIndex = path.join(baseDir, 'index.html');
+
+  rmSync(baseDir, { recursive: true, force: true });
+  mkdirSync(baseDir, { recursive: true });
+
+  let written = 0;
+  for (const { legacyPath, chapterId } of routes) {
+    if (
+      typeof legacyPath !== 'string' ||
+      !legacyPath ||
+      typeof chapterId !== 'string' ||
+      !chapterId
+    ) {
+      continue;
+    }
+    const dest = path.resolve(baseDir, legacyPath);
+    if (!dest.startsWith(`${baseDir}${path.sep}`)) {
+      throw new Error(`convert-quarto: refusing unsafe legacy redirect path "${legacyPath}"`);
+    }
+    if (dest === rootIndex) continue;
+
+    const target = `${normalizedBookPath}?ch=${encodeURIComponent(chapterId)}`;
+    const canonical = new URL(target, siteUrl).href;
+    const jsTarget = JSON.stringify(target).replace(/</g, '\\u003c');
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redirecting…</title>
+<link rel="canonical" href="${escapeAttr(canonical)}">
+<meta http-equiv="refresh" content="0; url=${escapeAttr(target)}">
+<script>location.replace(${jsTarget}+location.hash);</script>
+</head>
+<body><p>Redirecting to <a href="${escapeAttr(target)}">this chapter</a>.</p></body>
+</html>
+`;
+    mkdirSync(path.dirname(dest), { recursive: true });
+    writeFileSync(dest, html);
+    written += 1;
+  }
+
+  return written;
+}

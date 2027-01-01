@@ -33,7 +33,7 @@ One spec = one implementation session. Update the **Status** column when you sta
 | 020 | [Automatic book publishing](./020-automatic-book-publishing.md)  | 018, 019     | 🟨 In progress |
 | 021 | [Switching automatic publishing on](./021-switch-on-automatic-publishing.md) | 020 | 🟨 In progress |
 | 022 | [Quarto HTML to ketab-reader adapter](./022-quarto-to-ketab-adapter.md) | 020 | ✅ Done        |
-| 023 | [Integrate ketab-reader & legacy redirects](./023-ketab-reader-integration.md) | 022 | ⬜ Not started |
+| 023 | [Integrate ketab-reader & legacy redirects](./023-ketab-reader-integration.md) | 022 | 🟨 In progress |
 
 Recommended order: top to bottom. Specs 004–011 are independent of each other and
 can be done in any order once 002 and 003 are ✅. 014 can slot in any time after
